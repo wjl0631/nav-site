@@ -60,6 +60,15 @@ export function withCanonicalType(file: File): File {
 }
 
 /**
+ * 单文件体积上限。
+ *
+ * 这个值同时是三处的口径：客户端选择文件后立即拦截、令牌里的 maximumSizeInBytes、
+ * 本地落盘通道的检查。只写在服务端的话，用户要把几百 MB 传完才会收到失败，
+ * 白等一场还占带宽。
+ */
+export const MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
+
+/**
  * 服务端中转上传的体积上限。
  *
  * Vercel 函数的请求体硬上限是 4.5MB，超过的请求在到达代码之前就被拒了，

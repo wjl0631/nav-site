@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { deleteMediaAction } from '@/actions/media';
+import { MAX_UPLOAD_BYTES } from '@/lib/media-meta';
 import { formatSize, uploadAndRegister, type MediaKind } from '@/lib/upload-client';
 import { cn, formatDate } from '@/lib/utils';
 import { AudioIcon, ImageIcon, Paperclip, Trash, VideoIcon } from '@/components/ui/icons';
@@ -98,6 +99,24 @@ export function MediaManager({ media, usage }: { media: MediaRow[]; usage: Media
 
   async function handleFiles(files: FileList | null) {
     if (!files || files.length === 0) return;
+
+    // 超限的先剔出去：整批拒绝会让用户莫名其妙（明明只选了一个大文件），
+    // 直接跳过并说明是哪个、多大，剩下的一次传完
+    const picked = Array.from(files);
+    const accepted = picked.filter((file) => file.size <= MAX_UPLOAD_BYTES);
+    const rejected = picked.filter((file) => file.size > MAX_UPLOAD_BYTES);
+    if (rejected.length > 0) {
+      const detail =
+        rejected.length === 1
+          ? `${rejected[0].name}（${formatSize(rejected[0].size)}）`
+          : `${rejected.length} 个文件（最大 ${formatSize(Math.max(...rejected.map((f) => f.size)))}）`;
+      push(`${detail}超过 100MB 上限，已跳过；请压缩、分卷打包或改用外链`, 'error');
+    }
+    if (accepted.length === 0) {
+      if (inputRef.current) inputRef.current.value = '';
+      return;
+    }
+
     const controller = new AbortController();
     abortRef.current = controller;
     setUploading(true);
@@ -107,7 +126,7 @@ export function MediaManager({ media, usage }: { media: MediaRow[]; usage: Media
     try {
       let compressedCount = 0;
       let savedBytes = 0;
-      for (const file of Array.from(files)) {
+      for (const file of accepted) {
         startedAt.current = Date.now();
         lastTick.current = Date.now();
         setProgress(0);
@@ -119,8 +138,8 @@ export function MediaManager({ media, usage }: { media: MediaRow[]; usage: Media
       }
       push(
         compressedCount > 0
-          ? `已上传 ${files.length} 个文件，压缩 ${compressedCount} 张，节省 ${formatSize(savedBytes)}`
-          : `已上传 ${files.length} 个文件`,
+          ? `已上传 ${accepted.length} 个文件，压缩 ${compressedCount} 张，节省 ${formatSize(savedBytes)}`
+          : `已上传 ${accepted.length} 个文件`,
       );
       router.refresh();
     } catch (error) {

@@ -3,11 +3,9 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { auth } from '@/lib/auth';
-import { resolveContentType } from '@/lib/media-meta';
+import { MAX_UPLOAD_BYTES, resolveContentType } from '@/lib/media-meta';
 
 export const runtime = 'nodejs';
-
-const MAX_SIZE = 100 * 1024 * 1024;
 
 /** MIME → 扩展名白名单（不信任文件名后缀，避免把 .html 写进 public 造成存储型 XSS） */
 const MIME_EXT: Record<string, { ext: string; type: 'IMAGE' | 'VIDEO' | 'AUDIO' | 'FILE' }> = {
@@ -81,7 +79,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   if (!(file instanceof File)) {
     return NextResponse.json({ error: '未收到文件' }, { status: 400 });
   }
-  if (file.size > MAX_SIZE) {
+  if (file.size > MAX_UPLOAD_BYTES) {
     return NextResponse.json({ error: '文件超过 100MB 限制' }, { status: 413 });
   }
 

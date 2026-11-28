@@ -4,6 +4,7 @@ import { upload } from '@vercel/blob/client';
 import { saveMediaAction } from '@/actions/media';
 import { compressImage } from './image-compress';
 import {
+  MAX_UPLOAD_BYTES,
   SERVER_UPLOAD_LIMIT,
   extOf,
   kindOf,
@@ -154,6 +155,15 @@ export async function uploadAndRegister(
   onProgress?: (percentage: number) => void,
   signal?: AbortSignal,
 ): Promise<UploadedMedia> {
+  // 先卡体积，再谈存储模式：几百 MB 的文件走完压缩和传输才被拒，
+  // 白占上行带宽和等待时间，用户还以为是卡住了
+  if (file.size > MAX_UPLOAD_BYTES) {
+    throw new Error(
+      `${file.name} 为 ${formatSize(file.size)}，超过单次 100MB 上限。` +
+        '请压缩、分卷打包，或改用外链地址。',
+    );
+  }
+
   const mode = await storageMode();
 
   if (mode === 'disabled') {

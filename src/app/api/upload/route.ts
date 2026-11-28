@@ -1,12 +1,10 @@
 import { NextResponse } from 'next/server';
 import { handleUpload, type HandleUploadBody } from '@vercel/blob/client';
 import { auth } from '@/lib/auth';
-import { ALLOWED_CONTENT_TYPES, blobConfigured } from '@/lib/media-meta';
+import { ALLOWED_CONTENT_TYPES, MAX_UPLOAD_BYTES, blobConfigured } from '@/lib/media-meta';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
-
-const MAX_SIZE = 100 * 1024 * 1024; // 100MB
 
 // 白名单与上传中转路由共用一份，见 src/lib/media-meta.ts
 
@@ -55,7 +53,7 @@ export async function POST(request: Request): Promise<NextResponse> {
         }
         return {
           allowedContentTypes: ALLOWED_CONTENT_TYPES,
-          maximumSizeInBytes: MAX_SIZE,
+          maximumSizeInBytes: MAX_UPLOAD_BYTES,
           addRandomSuffix: true,
         };
       },
